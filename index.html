@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sala operativa</title>
+<meta name="claude:search" content="Sala operativa in tempo reale di un desk di trading multi-agente sulle azioni USA. Un riquadro per ogni ruolo (ufficio studi, analisti, risk manager, manager, trader) mostra i titoli esaminati, le proposte, i blocchi, le autorizzazioni e gli ordini, accanto a patrimonio, posizioni e risultato della giornata. Stile da trading floor scuro, simile a un terminale di borsa.">
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#141517;--panel:#1c1e21;--line:#2c2f34;--ink:#eceef1;--dim:#9aa0a8;--acc:#ff4f00;--up:#3ccf8e;--down:#ff5d5d;--warn:#f4b33d;--info:#6cb4ff}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Geist,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p{margin:0}
+.num,.mono{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.wrap{max-width:1400px;margin:0 auto;padding:0 18px}
+header{border-bottom:1px solid var(--line);background:#101113;position:sticky;top:0;z-index:5}
+.top{display:flex;flex-wrap:wrap;align-items:center;gap:12px 28px;padding:14px 0}
+h1{font-size:clamp(24px,3vw,34px);font-weight:600;line-height:1.05;letter-spacing:-.01em}
+.status{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:99px;background:var(--panel);border:1px solid var(--line);font-size:14px;color:var(--dim)}
+.status i{width:9px;height:9px;border-radius:50%;background:var(--dim)}
+.status.on{color:var(--ink);border-color:var(--acc)}
+.status.on i{background:var(--acc);animation:pulse 1.4s infinite}
+@keyframes pulse{50%{opacity:.25}}
+.kpis{display:flex;flex-wrap:wrap;gap:6px 28px;margin-left:auto}
+.kpi small{display:block;color:var(--dim);font-size:13px}
+.kpi b{font:500 22px/1.15 "Geist Mono",monospace}
+.up{color:var(--up)}.down{color:var(--down)}
+.sub{color:var(--dim);font-size:13px;padding-bottom:10px}
+.sub span+span::before{content:" · "}
+main{padding:18px 0 40px;display:grid;gap:14px}
+.floor{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}
+.desk{background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;overflow:hidden}
+.desk.busy{border-color:var(--acc)}
+.desk header{position:static;background:none;display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:12px 14px 4px;border:0}
+.desk h2{font-size:17px;font-weight:600}
+.desk header span{color:var(--dim);font-size:12.5px;text-align:right}
+.now{padding:6px 14px 12px;border-bottom:1px solid var(--line);min-height:62px}
+.now small{color:var(--dim);font-size:12.5px}
+.now .big{font:500 20px/1.25 "Geist Mono",monospace;display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center}
+.now .big em{font:400 13px Geist,sans-serif;color:var(--dim);font-style:normal}
+.feed{list-style:none;margin:0;padding:4px 0;max-height:340px;overflow-y:auto;flex:1}
+.feed li{padding:8px 14px;border-bottom:1px solid #24272b;display:grid;grid-template-columns:auto 1fr;gap:2px 10px}
+.feed li:last-child{border-bottom:0}
+.feed time{color:var(--dim);font:12px "Geist Mono",monospace;padding-top:3px}
+.feed .row{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.feed p{grid-column:2;color:#c5c9cf;font-size:13.5px;overflow-wrap:anywhere}
+.feed li.new{animation:flash 2.4s ease-out}
+@keyframes flash{from{background:rgba(255,79,0,.22)}to{background:transparent}}
+.empty{color:var(--dim);padding:14px;font-size:14px}
+.tag{font:600 11.5px/1 Geist,sans-serif;padding:4px 7px;border-radius:4px;background:#2a2d32;color:var(--ink)}
+.tag.PROPONE,.tag.AUTORIZZA,.tag.APPROVA,.tag.SEGNALE{background:rgba(60,207,142,.16);color:var(--up)}
+.tag.SCARTA{background:#2a2d32;color:var(--dim)}
+.tag.BLOCCA,.tag.ERRORE,.tag.VETO{background:rgba(255,93,93,.16);color:var(--down)}
+.tag.RESPINGE,.tag.AVVISO{background:rgba(244,179,61,.16);color:var(--warn)}
+.tag.ORDINE,.tag.SIMULATO,.tag.CHIUDO,.tag.USCITA{background:rgba(108,180,255,.16);color:var(--info)}
+.sym{font:500 14px "Geist Mono",monospace}
+.meta{color:var(--dim);font-size:12.5px}
+.desks3{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));border-bottom:1px solid var(--line)}
+.desks3>div{padding:6px 14px 10px;border-right:1px solid var(--line)}
+.desks3>div:last-child{border-right:0}
+.desks3 b{display:block;font-size:13px;font-weight:600}
+.desks3 small{color:var(--dim);font-size:12.5px}
+.wide{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr))}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{color:var(--dim);font-weight:500;font-size:12.5px;text-align:right;padding:8px 14px;border-bottom:1px solid var(--line)}
+td{text-align:right;padding:8px 14px;border-bottom:1px solid #24272b;font-family:"Geist Mono",monospace;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+.scroll{overflow-x:auto}
+.gate{max-width:440px;margin:12vh auto;padding:28px;background:var(--panel);border:1px solid var(--line);border-radius:12px}
+.gate h2{font-size:26px;margin-bottom:8px}
+.gate p{color:var(--dim);margin-bottom:16px}
+.gate input{width:100%;font:16px Geist,sans-serif;padding:12px;border-radius:8px;border:1px solid var(--line);background:#101113;color:var(--ink);margin-bottom:12px}
+button{font:500 15px Geist,sans-serif;min-height:44px;padding:0 18px;border-radius:8px;border:0;background:var(--acc);color:#fff;cursor:pointer}
+button.ghost{background:none;color:var(--dim);border:1px solid var(--line);min-height:36px;font-size:13px}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.err{color:var(--down);min-height:1.5em;font-size:14px}
+.note{color:var(--dim);font-size:13px;text-align:center;padding:4px 0 20px}
+.banner{background:rgba(244,179,61,.12);color:var(--warn);border:1px solid rgba(244,179,61,.3);border-radius:8px;padding:8px 14px;font-size:14px}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+@media(max-width:600px){header{position:static}.kpis{margin-left:0}th,td{padding:7px 8px}}
+</style>
+</head>
+<body>
+<section class="gate" id="gate" hidden>
+  <h2>Sala operativa</h2>
+  <p>Inserisci la password della sala (quella salvata come SALA_PASSWORD nel repository). Resta ricordata su questo dispositivo.</p>
+  <form id="gateForm">
+    <input id="pw" type="password" autocomplete="current-password" placeholder="Password" aria-label="Password">
+    <div class="err" id="gateErr"></div>
+    <button type="submit">Entra</button>
+  </form>
+</section>
+
+<div id="app" hidden>
+<header>
+  <div class="wrap">
+    <div class="top">
+      <h1>Sala operativa</h1>
+      <span class="status" id="status"><i></i><span id="statusText">In collegamento…</span></span>
+      <div class="kpis">
+        <div class="kpi"><small>Patrimonio</small><b id="kEquity">–</b></div>
+        <div class="kpi"><small>Oggi</small><b id="kDay">–</b></div>
+        <div class="kpi"><small>Posizioni aperte</small><b id="kPos">–</b></div>
+        <div class="kpi"><small>Leva lorda</small><b id="kLev">–</b></div>
+      </div>
+    </div>
+    <div class="sub"><span id="subDay">–</span><span id="subUpd">–</span><span>Fasi (ora italiana): dopo l'apertura ~15:40, prima della chiusura ~21:05, report ~22:30</span></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="banner" id="banner" hidden></div>
+  <section class="floor">
+    <article class="desk" id="d-studi">
+      <header><h2>Ufficio studi</h2><span>scansiona il mercato e misura i pattern</span></header>
+      <div class="now"></div><ul class="feed"></ul>
+    </article>
+    <article class="desk" id="d-analisti">
+      <header><h2>Analisti</h2><span>propongono, approvano o pongono il veto</span></header>
+      <div class="desks3"></div>
+      <div class="now"></div><ul class="feed"></ul>
+    </article>
+    <article class="desk" id="d-risk">
+      <header><h2>Risk manager</h2><span>blocca ciò che viola i limiti</span></header>
+      <div class="now"></div><ul class="feed"></ul>
+    </article>
+    <article class="desk" id="d-manager">
+      <header><h2>Manager</h2><span>sceglie, autorizza e assegna il capitale</span></header>
+      <div class="now"></div><ul class="feed"></ul>
+    </article>
+    <article class="desk" id="d-trader">
+      <header><h2>Trader</h2><span>invia gli ordini con stop e target</span></header>
+      <div class="now"></div><ul class="feed"></ul>
+    </article>
+    <article class="desk" id="d-sistema">
+      <header><h2>Cronaca di sistema</h2><span>avvisi, errori e messaggi generali</span></header>
+      <ul class="feed"></ul>
+    </article>
+  </section>
+
+  <section class="wide">
+    <article class="desk">
+      <header><h2>Posizioni su Alpaca</h2><span id="posNote">conto paper</span></header>
+      <div class="scroll"><table>
+        <thead><tr><th>Titolo</th><th>Lato</th><th>Qtà</th><th>Carico</th><th>Prezzo</th><th>P&amp;L oggi</th><th>P&amp;L totale</th></tr></thead>
+        <tbody id="posBody"></tbody>
+      </table></div>
+    </article>
+    <article class="desk">
+      <header><h2>Ordini di oggi</h2><span>stato su Alpaca</span></header>
+      <div class="scroll"><table>
+        <thead><tr><th>Titolo</th><th>Lato</th><th>Qtà</th><th>Stato</th><th>Eseguito a</th><th>Stop</th><th>Target</th></tr></thead>
+        <tbody id="ordBody"></tbody>
+      </table></div>
+    </article>
+  </section>
+  <p class="note" id="foot">I dati arrivano cifrati: senza password non sono leggibili. <button class="ghost" id="logout" type="button">Cambia password</button></p>
+</main>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const usd = (x, d = 0) => x == null ? '–' : x.toLocaleString('it-IT', {minimumFractionDigits: d, maximumFractionDigits: d}) + ' $';
+const sgn = (x, d = 2) => x == null ? '–' : (x > 0 ? '+' : '') + x.toLocaleString('it-IT', {minimumFractionDigits: d, maximumFractionDigits: d});
+const cls = x => x > 0 ? 'up' : x < 0 ? 'down' : '';
+const hhmm = t => new Date(t).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Europe/Rome'});
+const STATI = {filled: 'eseguito', partially_filled: 'parziale', new: 'in attesa', accepted: 'in attesa', held: 'agganciato', pending_new: 'in attesa', canceled: 'annullato', expired: 'scaduto', rejected: 'rifiutato', replaced: 'sostituito'};
+const ROLES = ['studi', 'analisti', 'risk', 'manager', 'trader', 'sistema'];
+const IDLE = {studi: 'In attesa della riunione del mattino', analisti: 'Nessun setup in esame', risk: 'Nessun controllo in corso',
+  manager: 'Nessuna decisione ancora oggi', trader: 'Nessun ordine ancora oggi'};
+
+const DEMO = window.SALA_DEMO || location.hash === '#demo';
+const host = location.hostname.endsWith('.github.io') ? location.hostname.split('.')[0] : '';
+const repoName = location.pathname.split('/').filter(Boolean)[0] || 'sala-operativa';
+const API = host ? `https://api.github.com/repos/${host}/${repoName}/contents/live.json` : '';
+const KEY = 'sala-operativa-pw';
+const store = {get: () => { try { return localStorage.getItem(KEY) } catch { return null } },
+  set: v => { try { localStorage.setItem(KEY, v) } catch {} }, del: () => { try { localStorage.removeItem(KEY) } catch {} }};
+
+let password = store.get(), etag = '', envelope = null, state = null, seen = new Set(), firstRender = true, keyCache = {};
+
+// ---- decifratura (AES-GCM, chiave da PBKDF2-SHA256) ----
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function decrypt(env, pw) {
+  const ck = env.salt + '|' + pw;
+  if (!keyCache[ck]) {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']);
+    keyCache = {[ck]: await crypto.subtle.deriveKey({name: 'PBKDF2', hash: 'SHA-256', salt: b64(env.salt), iterations: env.iter},
+      base, {name: 'AES-GCM', length: 256}, false, ['decrypt'])};
+  }
+  const plain = await crypto.subtle.decrypt({name: 'AES-GCM', iv: b64(env.iv)}, keyCache[ck], b64(env.ct));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+
+// ---- disegno ----
+function tagHTML(a) { return a ? `<span class="tag ${esc(a)}">${esc(a)}</span>` : '' }
+function score(e) {
+  const p = [];
+  if (e.prob != null) p.push(`prob. ${Math.round(e.prob * 100)}%`);
+  if (e.exp_r != null) p.push(`atteso ${sgn(e.exp_r)}R`);
+  if (e.alloc != null) p.push(`allocazione ${Math.round(e.alloc * 100)}%`);
+  if (e.qty != null) p.push(`${e.qty} az.`);
+  return p.join(' · ');
+}
+const evKey = e => e.t + '|' + e.text;
+
+function feedHTML(list) {
+  if (!list.length) return '<li class="empty" style="display:block">Ancora niente oggi.</li>';
+  return list.slice().reverse().slice(0, 40).map(e => {
+    const k = evKey(e), isNew = !firstRender && !seen.has(k);
+    const who = e.role === 'analisti' && e.who ? `<span class="meta">${esc(e.who.replace(/\s*\(.*\)$/, ''))}</span>` : '';
+    const head = tagHTML(e.action) + (e.symbol ? `<span class="sym">${esc(e.symbol)}</span>` : '') +
+      (e.pattern ? `<span class="meta">${esc(e.pattern)}</span>` : '') + who + (score(e) ? `<span class="meta">${esc(score(e))}</span>` : '');
+    const cut = e.action && e.role !== 'trader' && e.text.indexOf(': ') > 0;
+    const body = cut ? e.text.slice(e.text.indexOf(': ') + 2) : e.text;
+    return `<li class="${isNew ? 'new' : ''}"><time>${esc(hhmm(e.t))}</time>
+      ${head ? `<div class="row">${head}</div>` : ''}<p${head ? '' : ' style="grid-row:1"'}>${esc(body)}</p></li>`;
+  }).join('');
+}
+
+function nowHTML(role, list) {
+  const last = [...list].reverse().find(e => e.symbol) || list[list.length - 1];
+  if (!last) return `<small>In questo momento</small><div class="big"><em>${esc(IDLE[role] || '')}</em></div>`;
+  const label = last.symbol ? 'Ultimo titolo esaminato' : 'Ultimo messaggio';
+  return `<small>${label} · ${esc(hhmm(last.t))}</small><div class="big">${last.symbol ? esc(last.symbol) : ''}${tagHTML(last.action)}
+    <em>${esc([last.pattern, score(last)].filter(Boolean).join(' · ') || (last.symbol ? '' : last.text.slice(0, 120)))}</em></div>`;
+}
+
+function render() {
+  if (!state) return;
+  const ev = state.events || [], acc = state.account || {}, pos = state.positions || [], ords = state.orders || [];
+  const age = (Date.now() - new Date(state.updated_at)) / 1000;
+  const running = state.status === 'running' && age < 300;
+  $('status').classList.toggle('on', running);
+  $('statusText').textContent = running ? 'Agenti al lavoro' : 'In pausa, in attesa della prossima fase';
+  $('subDay').textContent = state.day ? 'Giornata di borsa del ' + new Date(state.day + 'T12:00:00').toLocaleDateString('it-IT', {weekday: 'long', day: 'numeric', month: 'long'}) : 'Nessuna giornata registrata';
+  $('subUpd').textContent = 'Dati aggiornati alle ' + hhmm(state.updated_at) + (DEMO ? ' (dati di esempio)' : '');
+
+  $('kEquity').textContent = usd(acc.equity);
+  const dayPl = acc.equity != null && acc.last_equity != null ? acc.equity - acc.last_equity : null;
+  $('kDay').textContent = dayPl == null ? '–' : sgn(dayPl, 0) + ' $ (' + sgn(dayPl / acc.last_equity * 100) + '%)';
+  $('kDay').className = cls(dayPl);
+  $('kPos').textContent = pos.length;
+  const gross = Math.abs(acc.long_market_value || 0) + Math.abs(acc.short_market_value || 0);
+  $('kLev').textContent = acc.equity ? (gross / acc.equity).toFixed(2) + 'x' : '–';
+
+  const banner = state.broker_error ? 'Alpaca non ha risposto all\'ultimo aggiornamento: posizioni e patrimonio potrebbero non essere aggiornati.' : '';
+  $('banner').hidden = !banner; $('banner').textContent = banner;
+
+  const lastT = ev.length ? ev[ev.length - 1].t : null;
+  for (const role of ROLES) {
+    const card = $('d-' + role), list = ev.filter(e => e.role === role);
+    card.querySelector('.feed').innerHTML = feedHTML(list);
+    const now = card.querySelector('.now');
+    if (now) now.innerHTML = nowHTML(role, list);
+    card.classList.toggle('busy', running && list.length > 0 && list[list.length - 1].t === lastT);
+  }
+  const groups = {};
+  for (const e of ev.filter(e => e.role === 'analisti' && e.who)) {
+    const g = groups[e.who] ||= {p: 0, s: 0};
+    if (e.action === 'PROPONE' || e.action === 'APPROVA') g.p++; if (e.action === 'SCARTA' || e.action === 'VETO') g.s++;
+  }
+  const names = Object.keys(groups);
+  $('d-analisti').querySelector('.desks3').innerHTML = names.length ? names.map(n =>
+    `<div><b>${esc(n.replace(/\s*\(.*\)$/, ''))}</b><small>${groups[n].p} a favore · ${groups[n].s} contro</small></div>`).join('')
+    : '<div><small>Gli analisti non hanno ancora parlato oggi.</small></div>';
+
+  $('posBody').innerHTML = pos.length ? pos.map(p => `<tr><td>${esc(p.symbol)}</td><td>${p.side === 'short' ? 'short' : 'long'}</td>
+    <td>${esc(p.qty)}</td><td>${esc((p.avg_entry ?? 0).toFixed(2))}</td><td>${esc((p.price ?? 0).toFixed(2))}</td>
+    <td class="${cls(p.pl_today)}">${esc(sgn(p.pl_today))}</td><td class="${cls(p.pl)}">${esc(sgn(p.pl))} (${esc(sgn((p.pl_pct || 0) * 100, 1))}%)</td></tr>`).join('')
+    : '<tr><td colspan="7" class="meta" style="font-family:inherit">Nessuna posizione aperta.</td></tr>';
+  $('ordBody').innerHTML = ords.length ? ords.map(o => `<tr><td>${esc(o.symbol)}</td><td>${esc(o.side === 'sell' ? 'vendita' : 'acquisto')}</td>
+    <td>${esc(o.qty ?? '–')}</td><td>${esc(STATI[o.status] || o.status)}</td><td>${o.filled_price ? esc(o.filled_price.toFixed(2)) : '–'}</td>
+    <td>${o.stop ? esc(o.stop.toFixed(2)) : '–'}</td><td>${o.target ? esc(o.target.toFixed(2)) : '–'}</td></tr>`).join('')
+    : '<tr><td colspan="7" class="meta" style="font-family:inherit">Nessun ordine oggi.</td></tr>';
+
+  ev.forEach(e => seen.add(evKey(e)));
+  firstRender = false;
+}
+
+// ---- collegamento ----
+async function poll() {
+  let wait = 15000;
+  try {
+    const r = await fetch(API, {cache: 'no-store', headers: {Accept: 'application/vnd.github.raw+json', ...(etag ? {'If-None-Match': etag} : {})}});
+    if (r.status === 200) {
+      etag = r.headers.get('ETag') || '';
+      envelope = await r.json();
+      await open();
+    } else if (r.status === 404) {
+      showBanner('La sala non ha ancora ricevuto dati: compariranno alla prossima esecuzione del sistema.');
+    } else if (r.status === 403 || r.status === 429) {
+      wait = 60000;
+      showBanner('Troppe richieste a GitHub da questa rete: riprovo tra un minuto.');
+    }
+  } catch { showBanner('Connessione assente: riprovo tra poco.'); }
+  setTimeout(poll, wait);
+}
+function showBanner(t) { $('banner').hidden = false; $('banner').textContent = t; }
+
+async function open() {
+  if (!envelope) return;
+  try {
+    state = await decrypt(envelope, password);
+    $('gate').hidden = true; $('app').hidden = false;
+    render();
+  } catch {
+    store.del(); password = null;
+    askPassword('Password non corretta.');
+  }
+}
+
+function askPassword(msg) {
+  $('app').hidden = true; $('gate').hidden = false;
+  $('gateErr').textContent = msg || '';
+  $('pw').value = ''; $('pw').focus();
+}
+
+$('gateForm').addEventListener('submit', async e => {
+  e.preventDefault();
+  password = $('pw').value;
+  if (!password) return;
+  store.set(password);
+  $('gateErr').textContent = envelope ? '' : 'Collegamento in corso…';
+  if (envelope) await open(); else { $('gate').hidden = true; $('app').hidden = false; }
+});
+$('logout').addEventListener('click', () => { store.del(); password = null; askPassword(''); });
+setInterval(() => { if (state) render(); }, 30000);
+
+if (DEMO) {
+  state = window.SALA_DEMO_STATE || null;
+  $('app').hidden = false;
+  if (state) render(); else showBanner('Nessun dato di esempio incluso.');
+} else if (!API) {
+  $('app').hidden = false;
+  showBanner('Questa pagina va aperta dal suo indirizzo su GitHub Pages (….github.io/sala-operativa).');
+} else {
+  if (password) { $('app').hidden = false; } else askPassword('');
+  poll();
+}
+}
+</script>
+</body>
+</html>
