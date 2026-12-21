@@ -29,7 +29,7 @@ h1{font-size:clamp(24px,3vw,34px);font-weight:600;line-height:1.05;letter-spacin
 .kpi b{font:500 22px/1.15 "Geist Mono",monospace}
 .up{color:var(--up)}.down{color:var(--down)}
 .sub{color:var(--dim);font-size:13px;padding-bottom:10px}
-.sub span+span::before{content:" · "}
+.sub span+span::before{content:" · "}.sub span:empty{display:none}
 main{padding:18px 0 40px;display:grid;gap:14px}
 .floor{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr))}
 .desk{background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;overflow:hidden}
@@ -108,7 +108,7 @@ button.ghost{background:none;color:var(--dim);border:1px solid var(--line);min-h
         <div class="kpi"><small>Leva lorda</small><b id="kLev">–</b></div>
       </div>
     </div>
-    <div class="sub"><span id="subDay">–</span><span id="subUpd">–</span><span>Fasi (ora italiana): dopo l'apertura ~15:40, prima della chiusura ~21:05, report ~22:30</span></div>
+    <div class="sub"><span id="subDay">–</span><span id="subUpd">–</span><span id="subSrc"></span><span>Fasi (ora italiana): dopo l'apertura ~15:40, prima della chiusura ~21:05, report ~22:30</span></div>
   </div>
 </header>
 
@@ -285,27 +285,44 @@ function render() {
 }
 
 // ---- collegamento ----
+// GitHub concede 60 letture all'ora per rete tramite API (le risposte "nulla di nuovo" non contano).
+// Il ritmo si adatta al credito rimasto; se finisce si legge la copia pubblica, aggiornata ogni ~5 minuti.
+const RAW = host ? `https://raw.githubusercontent.com/${host}/${repoName}/main/live.json` : '';
+let apiBlockedUntil = 0;
+async function take(r) {
+  const env = await r.json();
+  if (!envelope || env.ct !== envelope.ct) { envelope = env; await open(); }
+}
 async function poll() {
-  let wait = 15000;
+  let wait = 20000;
   try {
-    const r = await fetch(API, {cache: 'no-store', headers: {Accept: 'application/vnd.github.raw+json', ...(etag ? {'If-None-Match': etag} : {})}});
-    if (r.status === 200) {
-      etag = r.headers.get('ETag') || '';
-      envelope = await r.json();
-      await open();
-    } else if (r.status === 404) {
-      showBanner('La sala non ha ancora ricevuto dati: compariranno alla prossima esecuzione del sistema.');
-    } else if (r.status === 403 || r.status === 429) {
+    if (Date.now() < apiBlockedUntil) {
+      const r = await fetch(RAW, {cache: 'no-store'});
+      if (r.ok) await take(r);
       wait = 60000;
-      showBanner('Troppe richieste a GitHub da questa rete: riprovo tra un minuto.');
+      $('subSrc').textContent = 'Aggiornamento ogni ~5 minuti fino alle ' + hhmm(apiBlockedUntil) + ', poi di nuovo ogni pochi secondi';
+    } else {
+      const r = await fetch(API, {cache: 'no-store', headers: {Accept: 'application/vnd.github.raw+json', ...(etag ? {'If-None-Match': etag} : {})}});
+      const left = +r.headers.get('X-RateLimit-Remaining'), reset = +r.headers.get('X-RateLimit-Reset') * 1000;
+      if (r.status === 200) { etag = r.headers.get('ETag') || ''; await take(r); }
+      else if (r.status === 404) showBanner('La sala non ha ancora ricevuto dati: compariranno alla prossima esecuzione del sistema.');
+      if (r.status === 403 || r.status === 429 || (r.headers.has('X-RateLimit-Remaining') && left <= 1)) {
+        apiBlockedUntil = reset > Date.now() ? reset : Date.now() + 15 * 60000;
+        return poll();
+      }
+      if (reset > Date.now() && left > 0) wait = Math.min(Math.max(20000, (reset - Date.now()) / Math.max(left - 3, 1)), 300000);
+      $('subSrc').textContent = 'Aggiornamento automatico ogni ' + Math.round(wait / 1000) + ' secondi';
     }
-  } catch { showBanner('Connessione assente: riprovo tra poco.'); }
+  } catch {
+    if (Date.now() >= apiBlockedUntil && RAW) { apiBlockedUntil = Date.now() + 10 * 60000; return poll(); }
+    showBanner('Connessione assente: riprovo tra poco.');
+  }
   setTimeout(poll, wait);
 }
 function showBanner(t) { $('banner').hidden = false; $('banner').textContent = t; }
 
 async function open() {
-  if (!envelope) return;
+  if (!envelope || !password) return;
   try {
     state = await decrypt(envelope, password);
     $('gate').hidden = true; $('app').hidden = false;
